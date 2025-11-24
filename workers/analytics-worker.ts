@@ -27,11 +27,21 @@ async function startAnalyticsWorker() {
           try {
             const message: CheckoutMessage = JSON.parse(msg.content.toString());
 
-            // Calcular e logar analytics
+            // Calcular e logar analytics com mais detalhes
             const total = message.totalAmount.toFixed(2);
+            console.log("\n" + "=".repeat(50));
+            console.log("📊 NOVA MENSAGEM RECEBIDA - Analytics Worker");
+            console.log("=".repeat(50));
+            console.log(`📋 Lista ID: ${message.listId}`);
+            console.log(`👤 User ID: ${message.userId}`);
+            console.log(`💰 Valor Total: R$ ${total}`);
+            console.log(`🛒 Quantidade de Itens: ${message.itemsCount}`);
             console.log(
-              `📊 Analytics: Lista ${message.listId} finalizada. Total: R$ ${total}`
+              `⏰ Timestamp: ${new Date(message.timestamp).toLocaleString(
+                "pt-BR"
+              )}`
             );
+            console.log("=".repeat(50) + "\n");
 
             // Fazer ACK da mensagem
             channel.ack(msg);

@@ -27,9 +27,9 @@ async function startNotificationWorker() {
           try {
             const message: CheckoutMessage = JSON.parse(msg.content.toString());
 
-            // Logar mensagem de notificação
+            // Logar mensagem conforme especificação
             console.log(
-              `📧 Enviando comprovante da lista ${message.listId} para o usuário ${message.userEmail}`
+              `Enviando comprovante da lista ${message.listId} para o usuário ${message.userEmail}`
             );
 
             // Fazer ACK da mensagem

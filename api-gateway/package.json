@@ -4,7 +4,7 @@
   "description": "API Gateway para Microsserviços - PUC Minas",
   "main": "dist/server.js",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && mkdir -p dist && cp -r dist/api-gateway/* dist/ 2>/dev/null || true && cp -r dist/shared dist/ 2>/dev/null || true && rm -rf dist/api-gateway && find dist -name '*.js' -exec sed -i '' 's|require(\"../shared/|require(\"./shared/|g' {} \\; && find dist -name '*.js' -exec sed -i '' 's|from \"../shared/|from \"./shared/|g' {} \\;",
     "start": "npm run build && node dist/server.js",
     "dev": "ts-node server.ts"
   },

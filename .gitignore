@@ -114,6 +114,7 @@ Thumbs.db
 
 # Service Registry file
 service-registry.json
+services-registry.json
 
 # Build artifacts
 build/

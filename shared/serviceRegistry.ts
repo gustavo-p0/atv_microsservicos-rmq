@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from "fs";
+import * as path from "path";
 
 interface ServiceInfo {
   url: string;
@@ -14,7 +14,25 @@ export class ServiceRegistry {
   private registryFile: string;
 
   constructor() {
-    this.registryFile = path.join(__dirname, 'services-registry.json');
+    // Usar caminho absoluto na raiz do projeto para compartilhar entre todos os serviços
+    let projectRoot = __dirname;
+
+    // Se estamos em dist/shared
+    if (projectRoot.includes("/dist/shared")) {
+      // Para serviços em services/*/dist/shared: subir 4 níveis
+      // Para api-gateway/dist/shared: subir 3 níveis
+      if (projectRoot.includes("/api-gateway/dist/shared")) {
+        projectRoot = path.resolve(projectRoot, "../../../");
+      } else {
+        projectRoot = path.resolve(projectRoot, "../../../../");
+      }
+    }
+    // Se estamos em shared (desenvolvimento), subir 1 nível
+    else if (projectRoot.endsWith("/shared")) {
+      projectRoot = path.resolve(projectRoot, "../");
+    }
+
+    this.registryFile = path.join(projectRoot, "services-registry.json");
     this.ensureRegistryFile();
   }
 
@@ -26,7 +44,7 @@ export class ServiceRegistry {
 
   private readRegistry(): Record<string, ServiceInfo> {
     try {
-      const data = fs.readFileSync(this.registryFile, 'utf8');
+      const data = fs.readFileSync(this.registryFile, "utf8");
       return JSON.parse(data);
     } catch {
       return {};
@@ -37,17 +55,23 @@ export class ServiceRegistry {
     fs.writeFileSync(this.registryFile, JSON.stringify(services, null, 2));
   }
 
-  register(serviceName: string, serviceInfo: Omit<ServiceInfo, 'healthy' | 'registeredAt' | 'lastHealthCheck' | 'pid'>): void {
+  register(
+    serviceName: string,
+    serviceInfo: Omit<
+      ServiceInfo,
+      "healthy" | "registeredAt" | "lastHealthCheck" | "pid"
+    >
+  ): void {
     const services = this.readRegistry();
-    
+
     services[serviceName] = {
       ...serviceInfo,
       healthy: true,
       registeredAt: Date.now(),
       lastHealthCheck: Date.now(),
-      pid: process.pid
+      pid: process.pid,
     };
-    
+
     this.writeRegistry(services);
     console.log(`✅ Serviço registrado: ${serviceName} - ${serviceInfo.url}`);
   }
@@ -55,27 +79,27 @@ export class ServiceRegistry {
   discover(serviceName: string): ServiceInfo {
     const services = this.readRegistry();
     const service = services[serviceName];
-    
+
     if (!service) {
       throw new Error(`Serviço não encontrado: ${serviceName}`);
     }
-    
+
     if (!service.healthy) {
       throw new Error(`Serviço indisponível: ${serviceName}`);
     }
-    
+
     return service;
   }
 
-  listServices(): Record<string, Omit<ServiceInfo, 'pid'>> {
+  listServices(): Record<string, Omit<ServiceInfo, "pid">> {
     const services = this.readRegistry();
-    const result: Record<string, Omit<ServiceInfo, 'pid'>> = {};
-    
+    const result: Record<string, Omit<ServiceInfo, "pid">> = {};
+
     Object.entries(services).forEach(([name, service]) => {
       const { pid, ...serviceInfo } = service;
       result[name] = serviceInfo;
     });
-    
+
     return result;
   }
 
@@ -121,12 +145,12 @@ export class ServiceRegistry {
 export const serviceRegistry = new ServiceRegistry();
 
 // Cleanup ao sair
-process.on('exit', () => serviceRegistry.cleanup());
-process.on('SIGINT', () => {
+process.on("exit", () => serviceRegistry.cleanup());
+process.on("SIGINT", () => {
   serviceRegistry.cleanup();
   process.exit(0);
 });
-process.on('SIGTERM', () => {
+process.on("SIGTERM", () => {
   serviceRegistry.cleanup();
   process.exit(0);
 });
