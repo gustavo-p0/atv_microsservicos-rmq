@@ -1,29 +1,28 @@
 import "dotenv/config";
-import amqp, { Connection, Channel } from "amqplib";
+import amqp, { Channel } from "amqplib";
 
 const RABBITMQ_URL = process.env.RABBITMQ_URL || "amqp://localhost:5672";
 const EXCHANGE_NAME = "shopping_events";
 const EXCHANGE_TYPE = "topic";
 
-let connection: Connection | null = null;
+let connection: Awaited<ReturnType<typeof amqp.connect>> | null = null;
 let channel: Channel | null = null;
 
 export async function connectRabbitMQ(): Promise<Channel> {
-  if (channel && !channel.connection.connection.readyState) {
-    connection = null;
-    channel = null;
-  }
-
-  if (channel) {
+  // Se já temos um channel, retornar
+  if (channel && connection) {
     return channel;
   }
 
   try {
-    connection = await amqp.connect(RABBITMQ_URL);
-    channel = await connection.createChannel();
+    const newConnection = await amqp.connect(RABBITMQ_URL);
+    connection = newConnection;
+
+    const newChannel = await newConnection.createChannel();
+    channel = newChannel;
 
     // Configurar exchange
-    await channel.assertExchange(EXCHANGE_NAME, EXCHANGE_TYPE, {
+    await newChannel.assertExchange(EXCHANGE_NAME, EXCHANGE_TYPE, {
       durable: true,
     });
 
@@ -31,19 +30,21 @@ export async function connectRabbitMQ(): Promise<Channel> {
     console.log(`📨 Exchange '${EXCHANGE_NAME}' configurado`);
 
     // Tratar desconexão
-    connection.on("close", () => {
+    newConnection.on("close", () => {
       console.log("⚠️  Conexão RabbitMQ fechada. Tentando reconectar...");
       connection = null;
       channel = null;
     });
 
-    connection.on("error", (err) => {
+    newConnection.on("error", (err) => {
       console.error("❌ Erro na conexão RabbitMQ:", err);
     });
 
-    return channel;
+    return newChannel;
   } catch (error) {
     console.error("❌ Erro ao conectar ao RabbitMQ:", error);
+    connection = null;
+    channel = null;
     throw error;
   }
 }
@@ -101,13 +102,23 @@ export async function setupQueue(
 }
 
 export async function closeConnection(): Promise<void> {
-  if (channel) {
-    await channel.close();
-    channel = null;
+  try {
+    if (channel) {
+      await channel.close();
+      channel = null;
+    }
+  } catch (error) {
+    console.error("Erro ao fechar channel:", error);
   }
-  if (connection) {
-    await connection.close();
-    connection = null;
+
+  try {
+    if (connection) {
+      // @ts-ignore - close() existe no runtime mas pode não estar nos tipos
+      await connection.close();
+      connection = null;
+    }
+  } catch (error) {
+    console.error("Erro ao fechar conexão:", error);
   }
 }
 
